@@ -15,6 +15,10 @@ CHANNELS = 1
 SAMPLE_WIDTH = 2  # bytes (s16le)
 BYTES_PER_SECOND = SAMPLE_RATE * CHANNELS * SAMPLE_WIDTH
 
+# Voice samples for cloning are captured at a higher rate than the call pipeline:
+# clone providers want a clean, full-bandwidth reference clip and downsample it themselves.
+RECORD_SAMPLE_RATE = 48000
+
 # macOS avfoundation input spec "[video]:[audio]". ":default" = no video, default mic.
 # Override with PROSPECTOR_AUDIO_INPUT (list devices: ffmpeg -f avfoundation -list_devices true -i "").
 _AUDIO_INPUT = os.environ.get("PROSPECTOR_AUDIO_INPUT", ":default")
@@ -49,6 +53,23 @@ async def write_pcm_as_wav(path: str, pcm: bytes) -> None:
     _, err = await proc.communicate(pcm)
     if proc.returncode != 0:
         raise RuntimeError(f"ffmpeg encode failed: {err.decode(errors='ignore')}")
+
+
+async def record_wav(path: str, seconds: int, sample_rate: int = RECORD_SAMPLE_RATE) -> None:
+    """Record the default microphone to a mono WAV, for cloning a voice.
+
+    Captures up to `seconds` at `sample_rate`. Ctrl-C stops early: ffmpeg shares the
+    terminal's process group, so it receives the interrupt too and finalizes the file.
+    """
+    proc = await asyncio.create_subprocess_exec(
+        "ffmpeg", "-nostdin", "-loglevel", "error", "-y",
+        "-f", "avfoundation", "-i", _AUDIO_INPUT,
+        "-ac", str(CHANNELS), "-ar", str(sample_rate), "-t", str(seconds), path,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    _, err = await proc.communicate()
+    if proc.returncode not in (0, 255):  # 255 = interrupted (Ctrl-C); file still written
+        raise RuntimeError(f"ffmpeg record failed: {err.decode(errors='ignore')}")
 
 
 async def play_pcm(pcm: bytes) -> None:

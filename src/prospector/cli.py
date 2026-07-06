@@ -1,4 +1,4 @@
-"""Command-line interface: `prospector call`, `prospector say` and `prospector voices`."""
+"""Command-line interface: `prospector call`, `say`, `record`, `preview` and `voices`."""
 from __future__ import annotations
 
 import argparse
@@ -7,7 +7,7 @@ import json
 import urllib.request
 from pathlib import Path
 
-from .audio import play_pcm, read_wav_as_pcm, require_ffmpeg, write_pcm_as_wav
+from .audio import play_pcm, read_wav_as_pcm, record_wav, require_ffmpeg, write_pcm_as_wav
 from .config import Settings
 from .context import DEFAULT_IDENTITY, build_instructions
 from .pricing import estimate
@@ -90,6 +90,16 @@ def cmd_say(args) -> None:
     print(f"écrit: {args.output}")
 
 
+def cmd_record(args) -> None:
+    require_ffmpeg()
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    print(f"● Enregistrement ({args.seconds}s max) → {args.output}")
+    print("  Lisez voices/script.fr.md à voix haute, ton naturel et posé. Ctrl-C pour arrêter.")
+    asyncio.run(record_wav(str(args.output), args.seconds))
+    print(f"✓ écrit : {args.output}")
+    print("  Écoutez-le, puis créez un clone dans le playground de votre fournisseur (voices/README.md).")
+
+
 def cmd_voices(args) -> None:
     settings = Settings.load()
     if not settings.api_key:
@@ -139,6 +149,17 @@ def main() -> None:
     say.add_argument("--output", type=Path, required=True, help="Write the .wav here.")
     say.add_argument("--voice", default=DEFAULT_PROSPECT_VOICE, help="Azure voice short name.")
     say.set_defaults(func=cmd_say)
+
+    record = sub.add_parser(
+        "record", help="Record a clean voice sample to clone (see voices/README.md)."
+    )
+    record.add_argument(
+        "--output", type=Path, required=True, help="Write the .wav here, e.g. voices/arthur.wav."
+    )
+    record.add_argument(
+        "--seconds", type=int, default=90, help="Max recording length (Ctrl-C to stop early)."
+    )
+    record.set_defaults(func=cmd_record)
 
     preview = sub.add_parser(
         "preview", help="Hear the same line across voices to pick one (A/B by ear)."
