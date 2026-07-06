@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Local secrets & config
+.env
+
+# Recorded audio (e.g. prospect.wav, agent.wav)
+*.wav

@@ -1,0 +1,52 @@
+# Working method for agents
+
+How to work in this repository. This file is **only** about *how* to work — not what the
+project does or how to run it (that lives in `README.md`).
+
+## Testing philosophy — end-to-end first
+
+- **Prove it works end-to-end before writing any unit test.** Run the real thing against
+  the real service, with nothing mocked. An end-to-end pass is what tells you the design is
+  correct.
+- **Unit tests come only after**, to *lock in* behaviour that is already proven to work.
+  They are not a way to discover whether something works. Do not write them first.
+- Keep end-to-end tests runnable and un-mocked. They may need real credentials and may cost
+  a little money; that is expected and is the point.
+
+## Verify, don't assume
+
+- Verify every assumption with a quick experiment, a code probe, or an authoritative source
+  before you rely on it. Do not guess API shapes, prices, region availability, or model
+  behaviour — check them.
+- When results are surprising or unclear, stop and dig in until there is no grey area.
+
+## Explore gated or uncertain paths, and measure
+
+- When a requirement may be blocked (legal, regional, access-gated) or when there are
+  several plausible designs, explore more than one path and **measure** instead of arguing
+  from first principles. Prefer real numbers (latency, cost) over opinions.
+- Pick the simplest option that meets the constraints. Do not add code, abstractions, or
+  infrastructure that the current problem does not require.
+
+## Own the outcome
+
+- If something fails — a tool, the service, or code from an earlier session — treat it as
+  yours to investigate and fix. Don't route around a failure without understanding it.
+
+## Repository hygiene — the repo holds only the present truth
+
+- The repository must reflect only what is true and in use *now* on this branch. No dead
+  code, no leftover artefacts, no commented-out alternatives, no references to issues or
+  past/future plans inside the code or docs.
+- Anything hypothetical, historical, or planned belongs elsewhere: **git history** keeps the
+  past for free, and **GitHub Issues** hold the roadmap and anything speculative.
+- Nothing important may live only on a local machine. If a piece of knowledge helps future
+  work, put it in the repository (usually `README.md` or this file). Leave no notes, scratch
+  files, or state behind when the work is ready for review.
+- Keep `README.md` and this file up to date **the moment** something changes, so the next
+  session never needs to be told the same thing twice.
+
+## Issues are self-contained
+
+- Each issue must be solvable and mergeable on its own, in a single pull request, with no
+  overlap and no required follow-up. Do not split work into dependent sub-issues.
