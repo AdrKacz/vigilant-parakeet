@@ -34,3 +34,14 @@ def test_custom_identity(tmp_path):
     prospect = _write(tmp_path, "c.md", "prospect")
     out = build_instructions(product, prospect, identity="Marc, commercial chez Acme")
     assert "Marc, commercial chez Acme" in out
+
+
+def test_paralinguistic_tokens_are_exact_english(tmp_path):
+    # The voice only renders the exact English tokens; the prompt must ask for those and
+    # tell the model not to translate or speak them. Locks in the naturalness guidance.
+    product = _write(tmp_path, "p.md", "produit")
+    prospect = _write(tmp_path, "c.md", "prospect")
+    out = build_instructions(product, prospect)
+    for token in ("[laughter]", "[sighing]", "[breathing]"):
+        assert token in out
+    assert "Ne les traduis jamais" in out

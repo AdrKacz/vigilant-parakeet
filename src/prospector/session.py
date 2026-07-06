@@ -34,9 +34,11 @@ def _voice_config(voice: str) -> dict:
 
 
 def _session_config(instructions: str, voice: str, *, live: bool) -> dict:
-    # Azure semantic VAD drives turn-taking in both modes (also required when
-    # transcribing prospect audio with azure-speech). Live mode allows barge-in and
-    # adds mic clean-up; scripted file mode disables interruption for determinism.
+    # Multilingual semantic VAD drives turn-taking in both modes (also required when
+    # transcribing prospect audio with azure-speech). The multilingual model is tuned
+    # for non-English speech, so it detects French turn ends accurately; the English
+    # default mis-fires on French. Live mode allows barge-in and adds mic clean-up;
+    # scripted file mode disables interruption for determinism.
     cfg: dict = {
         "instructions": instructions,
         "voice": _voice_config(voice),
@@ -46,8 +48,9 @@ def _session_config(instructions: str, voice: str, *, live: bool) -> dict:
         "input_audio_sampling_rate": audio.SAMPLE_RATE,
         "input_audio_transcription": {"model": "azure-speech", "language": "fr-FR"},
         "turn_detection": {
-            "type": "azure_semantic_vad",
-            "silence_duration_ms": 500,
+            "type": "azure_semantic_vad_multilingual",
+            "languages": ["fr-FR"],
+            "silence_duration_ms": 300,
             "create_response": True,
             "interrupt_response": live,
         },
@@ -122,23 +125,30 @@ class _Collector:
         self.verbose = verbose
         self.ref = time.perf_counter()
         self.first = False
+        self.muted = False
         self.parts: list[str] = []
 
     async def handle(self, ev) -> bool:
         """Process one event. Returns True when a response completes."""
         t = ev.type
         if t == E.INPUT_AUDIO_BUFFER_SPEECH_STARTED:
+            # Barge-in: cut playback and mute any in-flight audio from the response
+            # being interrupted, so stale deltas can't restart the player over the
+            # speaker. Un-muted again when the server opens the next response.
+            self.muted = True
             if self.speaker:
-                await self.speaker.flush()  # barge-in
+                await self.speaker.flush()
         elif t == E.INPUT_AUDIO_BUFFER_SPEECH_STOPPED:
             self.ref = time.perf_counter()
             self.first = False
+        elif t == E.RESPONSE_CREATED:
+            self.muted = False
         elif t == E.RESPONSE_AUDIO_DELTA:
             if not self.first:
                 self.result.first_audio_latency_ms.append((time.perf_counter() - self.ref) * 1000)
                 self.first = True
             self.result.agent_pcm += ev.delta
-            if self.speaker:
+            if self.speaker and not self.muted:
                 await self.speaker.play(ev.delta)
         elif t == E.RESPONSE_AUDIO_TRANSCRIPT_DELTA:
             self.parts.append(ev.delta)

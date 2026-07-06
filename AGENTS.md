@@ -18,7 +18,21 @@ project does or how to run it (that lives in `README.md`).
 - Verify every assumption with a quick experiment, a code probe, or an authoritative source
   before you rely on it. Do not guess API shapes, prices, region availability, or model
   behaviour — check them.
+- Treat vendor docs as fallible, especially for fast-moving services: they can be ambiguous
+  or out of date. A 60-second live probe against the real endpoint beats a doc note — more
+  than once here a capability the docs implied was unavailable worked fine when tried.
 - When results are surprising or unclear, stop and dig in until there is no grey area.
+
+## Judging subjective quality (e.g. voice naturalness)
+
+- Some qualities the product depends on are subjective. For voice "humanness", automated
+  MOS/naturalness models were measured here to only flag *gross* defects (obvious robotic
+  speech) while failing to separate good modern neural voices — and they can even penalise
+  the expressive delivery we actually want. Don't trust a single automated score to pick a
+  "better" voice, and don't ship a heavy model just to produce one.
+- Judge such qualities with **human A/B listening** plus **objective, decision-relevant
+  measurements** (latency, cost) and provider reputation. Capture short comparable samples
+  (same text, same format) so a human can compare them directly.
 
 ## Explore gated or uncertain paths, and measure
 
@@ -27,6 +41,10 @@ project does or how to run it (that lives in `README.md`).
   from first principles. Prefer real numbers (latency, cost) over opinions.
 - Pick the simplest option that meets the constraints. Do not add code, abstractions, or
   infrastructure that the current problem does not require.
+- Lean on managed cloud services for the hard AI pieces (speech, LLM, voice) rather than
+  self-hosting or fine-tuning models locally — the laptop is for development only, and the
+  real engineering problem is the conversation harness (turn-taking, barge-in, saying the
+  right thing), not reproducing frontier speech models.
 
 ## Own the outcome
 

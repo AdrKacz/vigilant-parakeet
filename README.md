@@ -17,9 +17,9 @@ text-to-speech, managed for you) with built-in voice-activity detection and barg
 - **Speech-to-speech, not a chatbot.** Real prospecting is a live, interruptible phone
   conversation. Voice Live handles turn-taking, interruptions and French speech natively,
   so the agent feels like a person, not an IVR.
-- **The voice is a config value.** Today the agent uses a standard French neural voice.
-  The same field later accepts a *cloned* voice with no code change (see
-  [Custom voice](#custom-voice-status)).
+- **The voice is a config value.** Today the agent uses a high-definition, expressive
+  French neural voice (Azure **DragonHD**). The same field later accepts a *cloned* voice
+  with no code change (see [Custom voice](#custom-voice-status)).
 - **Local first.** A CLI with `mic` mode (talk to it) and `file` mode (feed a recorded
   utterance) lets you iterate in seconds and test end-to-end against the real service with
   no telephony.
@@ -47,10 +47,12 @@ flowchart LR
     S <-->|WebSocket, PCM 24 kHz| VL[(Azure Voice Live<br/>STT · LLM · TTS)]
 ```
 
-Each turn: the prospect speaks → Azure's semantic VAD detects the end of the turn →
-the LLM (primed with the product brief, prospect notes and call requirements) decides what
-to say → a French voice speaks the reply. If the prospect talks over the agent, the agent
-stops (barge-in). The agent opens the call with a short greeting.
+Each turn: the prospect speaks → Azure's **multilingual** semantic VAD (tuned for French)
+detects the end of the turn → the LLM (primed with the product brief, prospect notes and
+call requirements) decides what to say → the DragonHD voice speaks the reply. To sound
+human it writes with lively punctuation and can drop in non-verbal cues — a short laugh, a
+sigh — that the voice renders as real sounds. If the prospect talks over the agent, the
+agent stops instantly (barge-in). The agent opens the call with a short greeting.
 
 ## Prerequisites
 
@@ -80,7 +82,7 @@ cp .env.example .env   # then fill in your resource endpoint and key
 | `AZURE_VOICELIVE_API_KEY`  | Resource key. Leave empty to use `az login` instead. |
 | `AZURE_VOICELIVE_REGION`   | Region, e.g. `francecentral` (used to list voices). |
 | `PROSPECTOR_MODEL`         | Voice Live model. `gpt-realtime` (Pro) or `gpt-realtime-mini` (cheaper). |
-| `PROSPECTOR_VOICE`         | A French voice (see `prospector voices`). |
+| `PROSPECTOR_VOICE`         | A French voice (see `prospector voices`). Defaults to the DragonHD voice `fr-FR-Vivienne:DragonHDOmniLatestNeural`. |
 
 ## Usage
 
@@ -133,13 +135,13 @@ the source of truth.
 
 ## Custom voice status
 
-The agent currently speaks with a **standard French neural voice** (no approval needed).
-Cloning the salesperson's own voice uses Azure's Personal Voice, which is **Limited Access**:
-it requires Microsoft approval, the speaker's recorded consent, and a commitment to disclose
-that the voice is synthetic. Because the voice is just a configuration value in this tool,
-switching to a cloned voice later needs no code change. The agent therefore introduces
-itself honestly by default (it never claims to be a human), which keeps it compliant with
-Azure's terms and the EU AI Act.
+The agent currently speaks with a **high-definition, expressive standard voice** (Azure
+DragonHD) — no approval needed. The product's aim is to speak in the **salesperson's own
+cloned voice**; because the voice is just a configuration value here, switching to a clone
+needs no code change. Enabling self-serve cloning is tracked as a separate step in the
+GitHub Issues. Whichever voice is used, the agent introduces itself **honestly** by default
+(it never claims to be a human), which keeps it aligned with the providers' terms and the
+EU AI Act.
 
 ## Testing
 

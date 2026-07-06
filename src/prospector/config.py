@@ -29,7 +29,9 @@ class Settings:
             api_key=os.environ.get("AZURE_VOICELIVE_API_KEY", "").strip() or None,
             region=os.environ.get("AZURE_VOICELIVE_REGION", "francecentral").strip(),
             model=os.environ.get("PROSPECTOR_MODEL", "gpt-realtime").strip(),
-            voice=os.environ.get("PROSPECTOR_VOICE", "fr-FR-DeniseNeural").strip(),
+            voice=os.environ.get(
+                "PROSPECTOR_VOICE", "fr-FR-Vivienne:DragonHDOmniLatestNeural"
+            ).strip(),
         )
 
     def credential(self):
