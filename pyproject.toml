@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vigilant-parakeet"
+version = "0.1.0"
+description = "Local French speech-to-speech prospecting agent (Azure Voice Live)."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "GPL-3.0-or-later" }
+dependencies = [
+    "azure-ai-voicelive[aiohttp]>=1.2.0",
+    "azure-core>=1.30",
+    "azure-identity>=1.17",
+    "python-dotenv>=1.0",
+]
+
+[project.scripts]
+prospector = "prospector.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["e2e: end-to-end tests that call the real Azure service (need .env)"]
