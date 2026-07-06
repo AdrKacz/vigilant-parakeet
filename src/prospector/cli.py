@@ -1,16 +1,18 @@
-"""Command-line interface: `prospector call` and `prospector voices`."""
+"""Command-line interface: `prospector call`, `prospector say` and `prospector voices`."""
 from __future__ import annotations
 
 import argparse
 import asyncio
 import json
 import urllib.request
+from pathlib import Path
 
 from .audio import read_wav_as_pcm, write_pcm_as_wav
 from .config import Settings
 from .context import DEFAULT_IDENTITY, build_instructions
 from .pricing import estimate
 from .session import CallResult, run_file_call, run_mic_call
+from .tts import DEFAULT_PROSPECT_VOICE, synth
 
 
 async def _do_call(args, settings: Settings, model: str, voice: str, instructions: str) -> CallResult:
@@ -52,6 +54,12 @@ def cmd_call(args) -> None:
     _report(result, model, voice, args.output)
 
 
+def cmd_say(args) -> None:
+    settings = Settings.load()
+    args.output.write_bytes(synth(settings, args.text, args.voice))
+    print(f"écrit: {args.output}")
+
+
 def cmd_voices(args) -> None:
     settings = Settings.load()
     if not settings.api_key:
@@ -89,6 +97,14 @@ def main() -> None:
 
     voices = sub.add_parser("voices", help="List French voices available on the resource.")
     voices.set_defaults(func=cmd_voices)
+
+    say = sub.add_parser(
+        "say", help="Synthesize a French line to a .wav (e.g. a prospect utterance for file mode)."
+    )
+    say.add_argument("text", help="French text to speak.")
+    say.add_argument("--output", type=Path, required=True, help="Write the .wav here.")
+    say.add_argument("--voice", default=DEFAULT_PROSPECT_VOICE, help="Azure voice short name.")
+    say.set_defaults(func=cmd_say)
 
     args = parser.parse_args()
     args.func(args)

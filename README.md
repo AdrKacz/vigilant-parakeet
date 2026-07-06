@@ -104,15 +104,20 @@ prospector call \
 ```
 
 Run without a microphone by feeding a recorded prospect utterance and saving the agent's
-audio (this is exactly what the end-to-end test does):
+audio (this is exactly what the end-to-end test does). Generate a prospect line with
+`prospector say`, then play it into a call:
 
 ```bash
+prospector say "Oui allô, bonjour, c'est à quel sujet ?" --output prospect.wav
 prospector call \
   --product examples/product.md \
   --prospect examples/prospect.md \
   --requirements examples/requirements.md \
   --audio file --input prospect.wav --output agent.wav
 ```
+
+`--input` accepts any audio file (a real recording works too); `prospector say` just gives
+you one without a microphone.
 
 Useful options: `--voice` (override the voice), `--model`, `--identity` (how the agent
 introduces itself), `--research` (paste pre-call company research), `--max-seconds` (mic

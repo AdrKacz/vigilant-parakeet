@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-import urllib.request
 
 import pytest
 
@@ -16,6 +15,7 @@ from prospector import audio
 from prospector.config import Settings
 from prospector.context import build_instructions
 from prospector.session import run_file_call
+from prospector.tts import synth
 
 pytestmark = pytest.mark.e2e
 
@@ -26,30 +26,11 @@ def _have_credentials() -> bool:
     return bool(os.environ.get("AZURE_VOICELIVE_ENDPOINT") and os.environ.get("AZURE_VOICELIVE_API_KEY"))
 
 
-def _synth_prospect(settings: Settings, text: str) -> bytes:
-    """Synthesize a French prospect utterance via Azure TTS (a different voice)."""
-    ssml = (
-        "<speak version='1.0' xml:lang='fr-FR'>"
-        f"<voice name='fr-FR-HenriNeural'>{text}</voice></speak>"
-    )
-    req = urllib.request.Request(
-        f"https://{settings.region}.tts.speech.microsoft.com/cognitiveservices/v1",
-        data=ssml.encode("utf-8"),
-        headers={
-            "Ocp-Apim-Subscription-Key": settings.api_key,
-            "Content-Type": "application/ssml+xml",
-            "X-Microsoft-OutputFormat": "riff-24khz-16bit-mono-pcm",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read()
-
-
 @pytest.mark.skipif(not _have_credentials(), reason="Azure Voice Live credentials not set")
 def test_file_call_books_in_french(tmp_path):
     settings = Settings.load()
     wav = tmp_path / "prospect.wav"
-    wav.write_bytes(_synth_prospect(settings, "Oui bonjour, c'est à quel sujet exactement ?"))
+    wav.write_bytes(synth(settings, "Oui bonjour, c'est à quel sujet exactement ?"))
 
     instructions = build_instructions(
         os.path.join(EXAMPLES, "product.md"),
