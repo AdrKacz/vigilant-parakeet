@@ -60,6 +60,14 @@ project does or how to run it (that lives in `README.md`).
   self-hosting or fine-tuning models locally — the laptop is for development only, and the
   real engineering problem is the conversation harness (turn-taking, barge-in, saying the
   right thing), not reproducing frontier speech models.
+- **Know which class of model you are reaching for.** Speech *understanding* (ASR — turning
+  speech into text, e.g. an "audio" model that transcribes and answers questions) is a
+  different thing from speech *generation* (TTS, and voice cloning). A model marketed for
+  "voice" or "audio" may only do one of them — verify before planning around it.
+- **Voice cloning is zero-shot inference, not training.** A modern clone is produced from a
+  few seconds to a minute of clean reference audio through a provider's API, in seconds — no
+  GPU, no fine-tune. (Only "professional/studio" voices need long recordings and real
+  training.) Reach for a managed instant-clone API before considering self-hosting a model.
 
 ## Latency is usually a concurrency bug, not the language
 

@@ -132,6 +132,15 @@ prospector call \
 `--input` accepts any audio file (a real recording works too); `prospector say` just gives
 you one without a microphone.
 
+Record a short sample of your **own** voice to clone it — read `voices/script.fr.md` aloud in
+a quiet room and press Ctrl-C when done. The clip is saved under `voices/` (git-ignored):
+
+```bash
+prospector record --output voices/yourname.wav
+```
+
+See `voices/README.md` for how to turn that sample into a cloned voice.
+
 Useful options: `--voice` (override the voice), `--model`, `--identity` (how the agent
 introduces itself), `--research` (paste pre-call company research), `--max-seconds` (mic
 mode cap). See `prospector call --help`.
@@ -158,17 +167,21 @@ truth.
 
 ## Custom voice status
 
-By default the agent speaks with a **native gpt-realtime voice** (`marin`) — the most natural
-and lowest-latency option, and French-accurate (it scored 100/100 on Azure's French
-pronunciation assessment). Native voices **cannot be cloned**, so they are the best choice for
-the current play-test but not the end goal. The product's aim is to speak in the
-**salesperson's own cloned voice**, and cloning uses the **Azure** voice path instead (switch
-with `--voice`), which is why that path is kept working. Two cloning routes are tracked and
-compared in the GitHub Issues: Azure **Personal Voice** (drops into this same pipeline as a
-config value, billed on the custom-speech meter, but access is gated by Microsoft approval) and
-a **self-serve third-party clone** (instant from a short sample, but it needs a small cascade).
-Whichever voice is used, the agent introduces itself **honestly** by default (it never claims
-to be a human), keeping it aligned with the providers' terms and the EU AI Act.
+The product's goal is to speak in the **salesperson's own cloned voice** — premade voices are
+only a stopgap for this play-test. By default the agent currently speaks with a **native
+gpt-realtime voice** (`marin`): the most natural and lowest-latency premade option, and
+French-accurate (it scored 100/100 on Azure's French pronunciation assessment). Native voices
+**cannot be cloned**, so they are a placeholder, not the destination.
+
+Cloning a voice is **zero-shot**: a provider turns a short reference clip into a usable voice in
+seconds — there is **no model fine-tuning and no GPU**. Record your consented sample with
+`prospector record` (read `voices/script.fr.md`), then create an instant clone in a
+clone-capable provider's playground (see `voices/README.md`). Two routes are tracked and
+compared in the GitHub Issues: a **self-serve third-party clone** (instant, French, needs a
+small cascade) and Azure **Personal Voice** (drops into this same pipeline as a config value,
+billed on the custom-speech meter, but access is gated by Microsoft approval). Whichever voice
+is used, the agent introduces itself **honestly** by default (it never claims to be a human),
+keeping it aligned with the providers' terms and the EU AI Act.
 
 ## Testing
 

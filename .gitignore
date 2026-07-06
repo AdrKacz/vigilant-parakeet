@@ -11,5 +11,5 @@ dist/
 # Local secrets & config
 .env
 
-# Recorded audio (e.g. prospect.wav, agent.wav)
+# Recorded audio (prospect.wav, agent.wav, previews, and voices/*.wav voice samples)
 *.wav
