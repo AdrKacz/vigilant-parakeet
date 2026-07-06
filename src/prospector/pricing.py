@@ -1,21 +1,27 @@
 """Cost estimation from real token usage reported by Voice Live.
 
 Rates are USD per 1,000 tokens, taken from the Azure Retail Prices API for the
-"Azure AI Voice Live" meters. Native gpt-realtime audio input is billed on the LLM
-audio meter; output through a *standard* Azure voice is billed on the standard-speech
-meter. The token counts returned by the service are the source of truth; the euro
-figure here is a labelled estimate.
+"Voice Live API" meters (https://prices.azure.com/api/retail/prices). For our
+config (native gpt-realtime input + a standard Azure voice for output):
+
+  audio_in           -> "LLM Audio Input" meter   (model hears audio natively; no separate STT)
+  audio_out_standard -> "Standard Speech Audio Output" meter (a standard Azure voice renders the reply)
+  text_in / text_out -> "LLM Text" meters         (instructions + generated text)
+
+A cloned Personal Voice would instead bill output on the "Custom Speech Audio
+Output" meter (~1.8x the standard rate); add that when cloning lands.
+
+The token counts returned by the service are the source of truth; the euro figure
+here is a labelled estimate.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-# tier -> USD / 1K tokens
+# tier -> USD / 1K tokens (Pro = gpt-realtime family; Basic = the -mini family, "Std" meters)
 _RATES = {
-    # gpt-realtime / gpt-4o / gpt-4.1 / gpt-5 family
     "pro": {"audio_in": 0.032, "audio_out_standard": 0.031, "text_in": 0.004, "text_out": 0.016},
-    # gpt-realtime-mini / gpt-4o-mini family
-    "basic": {"audio_in": 0.011, "audio_out_standard": 0.022, "text_in": 0.00066, "text_out": 0.00264},
+    "basic": {"audio_in": 0.011, "audio_out_standard": 0.026, "text_in": 0.00066, "text_out": 0.00264},
 }
 
 _MODEL_TIER = {

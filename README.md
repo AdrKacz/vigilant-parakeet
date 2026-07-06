@@ -126,22 +126,25 @@ The three context files are plain markdown/text and drive everything:
 
 ## Cost
 
-Voice Live is billed per token; the exact euro cost of a call depends on how long it runs
-and how much each side talks. Rather than guess, the tool prints the real token usage the
-service returns plus a labelled euro estimate at the end of every call. As a ballpark, a
-short conversation costs a few euro-cents, so a couple of hours of testing per month fits
-comfortably in a small budget. The estimate uses public retail rates; the token counts are
-the source of truth.
+Voice Live is billed per token (tiered by model: `gpt-realtime` = Pro, `gpt-realtime-mini`
+= Basic). The tool prints the real token usage the service returns plus a labelled euro
+estimate at the end of every call, so budgeting is based on data. **Measured** on the Pro
+tier, a ~33 s exchange cost about **€0.03** — roughly **€2–3 per hour** of active
+conversation, so a couple of hours of testing a month is a few euros. A cloned voice renders
+output on a pricier meter (~1.8× the audio-output part), so expect ~€3–4/hour there. The
+estimate uses public retail rates; the token counts the service returns are the source of
+truth.
 
 ## Custom voice status
 
 The agent currently speaks with a **high-definition, expressive standard voice** (Azure
 DragonHD) — no approval needed. The product's aim is to speak in the **salesperson's own
-cloned voice**; because the voice is just a configuration value here, switching to a clone
-needs no code change. Enabling self-serve cloning is tracked as a separate step in the
-GitHub Issues. Whichever voice is used, the agent introduces itself **honestly** by default
-(it never claims to be a human), which keeps it aligned with the providers' terms and the
-EU AI Act.
+cloned voice**. There are two routes, tracked and compared in the GitHub Issues: Azure
+**Personal Voice** (drops into this same pipeline as a config value, but access is gated by
+Microsoft approval) and a **self-serve third-party clone** (instant from a short sample, but
+it needs a small cascade). Whichever voice is used, the agent introduces itself **honestly**
+by default (it never claims to be a human), keeping it aligned with the providers' terms and
+the EU AI Act.
 
 ## Testing
 

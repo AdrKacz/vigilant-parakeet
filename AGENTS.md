@@ -21,6 +21,13 @@ project does or how to run it (that lives in `README.md`).
 - Treat vendor docs as fallible, especially for fast-moving services: they can be ambiguous
   or out of date. A 60-second live probe against the real endpoint beats a doc note — more
   than once here a capability the docs implied was unavailable worked fine when tried.
+- For prices, region/feature availability, and subscription entitlements, go to
+  machine-readable ground truth, not third-party summaries: the **Azure Retail Prices API**
+  (`prices.azure.com/api/retail/prices`) for exact meter rates, the Speech **supported-regions
+  tables** for per-feature availability (it differs sharply feature to feature — e.g. a region
+  can have native speech-to-speech but not voice cloning), and `az account show` for the
+  actual subscription. An external audit here got both the pricing *unit* and region
+  availability wrong; these sources settled it.
 - When results are surprising or unclear, stop and dig in until there is no grey area.
 
 ## Judging subjective quality (e.g. voice naturalness)
@@ -61,6 +68,9 @@ project does or how to run it (that lives in `README.md`).
 - Nothing important may live only on a local machine. If a piece of knowledge helps future
   work, put it in the repository (usually `README.md` or this file). Leave no notes, scratch
   files, or state behind when the work is ready for review.
+- Keep a **single source of truth** for defaults and config. Don't repeat a default in both
+  the code and an example/config file — they drift silently (a stale `.env.example` default
+  once overrode a fixed code default here). Show such values as commented reference only.
 - Keep `README.md` and this file up to date **the moment** something changes, so the next
   session never needs to be told the same thing twice.
 
