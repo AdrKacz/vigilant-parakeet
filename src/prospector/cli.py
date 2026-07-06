@@ -7,11 +7,11 @@ import json
 import urllib.request
 from pathlib import Path
 
-from .audio import read_wav_as_pcm, write_pcm_as_wav
+from .audio import play_pcm, read_wav_as_pcm, require_ffmpeg, write_pcm_as_wav
 from .config import Settings
 from .context import DEFAULT_IDENTITY, build_instructions
 from .pricing import estimate
-from .session import CallResult, run_file_call, run_mic_call
+from .session import CallResult, parse_voice, run_file_call, run_mic_call, run_preview_line
 from .tts import DEFAULT_PROSPECT_VOICE, synth
 
 
@@ -35,7 +35,10 @@ def _report(result: CallResult, model: str, voice: str, output: str | None) -> N
     if result.first_audio_latency_ms:
         lat = result.first_audio_latency_ms
         print(f"latence 1er audio: {min(lat):.0f}-{max(lat):.0f} ms (n={len(lat)})")
-    cost = estimate(model, result.audio_in, result.audio_out, result.text_in, result.text_out)
+    cost = estimate(
+        model, result.audio_in, result.audio_out, result.text_in, result.text_out,
+        voice_type=parse_voice(voice)["type"],
+    )
     if any((result.audio_in, result.audio_out, result.text_in, result.text_out)):
         print(f"tokens audio in/out: {cost.audio_in}/{cost.audio_out} | texte in/out: {cost.text_in}/{cost.text_out}")
         print(f"coût estimé: ${cost.usd:.4f} (~{cost.eur:.4f} EUR)")
@@ -52,6 +55,33 @@ def cmd_call(args) -> None:
     )
     result = asyncio.run(_do_call(args, settings, model, voice, instructions))
     _report(result, model, voice, args.output)
+
+
+_PREVIEW_TEXT = (
+    "Bonjour Monsieur Bernard ! Je me permets de vous appeler au sujet de la facturation "
+    "électronique qui devient obligatoire l'an prochain. Vous auriez deux petites minutes ?"
+)
+
+
+def cmd_preview(args) -> None:
+    settings = Settings.load()
+    audio_ok = True
+    try:
+        require_ffmpeg()
+    except SystemExit:
+        audio_ok = False
+    voices = [v.strip() for v in args.voices.split(",") if v.strip()]
+    for voice in voices:
+        print(f"\n▶ {voice}")
+        pcm = asyncio.run(run_preview_line(settings, settings.model, voice, args.text))
+        if args.output_dir:
+            path = f"{args.output_dir.rstrip('/')}/preview_{voice.replace(':', '_').replace('/', '_')}.wav"
+            asyncio.run(write_pcm_as_wav(path, pcm))
+            print(f"  écrit: {path}")
+        if audio_ok:
+            asyncio.run(play_pcm(pcm))
+    if not audio_ok and not args.output_dir:
+        print("\n(ffplay introuvable : relancez avec --output-dir pour écrire les .wav.)")
 
 
 def cmd_say(args) -> None:
@@ -75,6 +105,10 @@ def cmd_voices(args) -> None:
     for v in fr:
         print(f"{v['ShortName']:<32} {v.get('Gender', ''):<7} {v.get('LocalName', '')}")
     print(f"\n{len(fr)} voix françaises sur {settings.region}.")
+    print(
+        "\nVoix natives gpt-realtime (les plus naturelles, --voice <nom>) : "
+        "marin, cedar, alloy, ash, ballad, coral, echo, sage, shimmer, verse."
+    )
 
 
 def main() -> None:
@@ -105,6 +139,18 @@ def main() -> None:
     say.add_argument("--output", type=Path, required=True, help="Write the .wav here.")
     say.add_argument("--voice", default=DEFAULT_PROSPECT_VOICE, help="Azure voice short name.")
     say.set_defaults(func=cmd_say)
+
+    preview = sub.add_parser(
+        "preview", help="Hear the same line across voices to pick one (A/B by ear)."
+    )
+    preview.add_argument(
+        "--voices",
+        default="marin,cedar,fr-FR-Vivienne:DragonHDOmniLatestNeural",
+        help="Comma-separated voices to compare (native: marin/cedar/… ; Azure: locale-Name:Model).",
+    )
+    preview.add_argument("--text", default=_PREVIEW_TEXT, help="French line to speak.")
+    preview.add_argument("--output-dir", help="Also write each sample as a .wav here.")
+    preview.set_defaults(func=cmd_preview)
 
     args = parser.parse_args()
     args.func(args)

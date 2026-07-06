@@ -17,9 +17,10 @@ text-to-speech, managed for you) with built-in voice-activity detection and barg
 - **Speech-to-speech, not a chatbot.** Real prospecting is a live, interruptible phone
   conversation. Voice Live handles turn-taking, interruptions and French speech natively,
   so the agent feels like a person, not an IVR.
-- **The voice is a config value.** Today the agent uses a high-definition, expressive
-  French neural voice (Azure **DragonHD**). The same field later accepts a *cloned* voice
-  with no code change (see [Custom voice](#custom-voice-status)).
+- **The voice is a config value.** By default the agent speaks with a **native gpt-realtime
+  voice** (`marin`): the model generates the audio itself, which is the most natural and
+  lowest-latency option. The same field also accepts an expressive **Azure** voice (e.g.
+  DragonHD) and later a *cloned* voice, with no code change (see [Custom voice](#custom-voice-status)).
 - **Local first.** A CLI with `mic` mode (talk to it) and `file` mode (feed a recorded
   utterance) lets you iterate in seconds and test end-to-end against the real service with
   no telephony.
@@ -49,10 +50,12 @@ flowchart LR
 
 Each turn: the prospect speaks → Azure's **multilingual** semantic VAD (tuned for French)
 detects the end of the turn → the LLM (primed with the product brief, prospect notes and
-call requirements) decides what to say → the DragonHD voice speaks the reply. To sound
-human it writes with lively punctuation and can drop in non-verbal cues — a short laugh, a
-sigh — that the voice renders as real sounds. If the prospect talks over the agent, the
-agent stops instantly (barge-in). The agent opens the call with a short greeting.
+call requirements) decides what to say → the chosen voice speaks the reply (by default the
+native **marin** voice). To sound human it writes with lively punctuation and can drop in
+non-verbal cues — a short laugh, a sigh — that the voice renders as real sounds. Playback
+runs on a background task, so if the prospect talks over the agent it stops within a few
+hundred milliseconds (barge-in) instead of stalling. The agent opens the call with a short
+greeting.
 
 ## Prerequisites
 
@@ -82,7 +85,7 @@ cp .env.example .env   # then fill in your resource endpoint and key
 | `AZURE_VOICELIVE_API_KEY`  | Resource key. Leave empty to use `az login` instead. |
 | `AZURE_VOICELIVE_REGION`   | Region, e.g. `francecentral` (used to list voices). |
 | `PROSPECTOR_MODEL`         | Voice Live model. `gpt-realtime` (Pro) or `gpt-realtime-mini` (cheaper). |
-| `PROSPECTOR_VOICE`         | A French voice (see `prospector voices`). Defaults to the DragonHD voice `fr-FR-Vivienne:DragonHDOmniLatestNeural`. |
+| `PROSPECTOR_VOICE`         | The agent voice. Defaults to the native `marin`. A bare native name (`marin`, `cedar`, …) uses the model's own audio; anything else (e.g. `fr-FR-Vivienne:DragonHDOmniLatestNeural`) is an Azure voice. See `prospector voices`. |
 
 ## Usage
 
@@ -91,6 +94,16 @@ List the French voices available on your resource:
 ```bash
 prospector voices
 ```
+
+Hear the same line spoken by several voices and pick one by ear (native vs Azure):
+
+```bash
+prospector preview --voices marin,cedar,fr-FR-Vivienne:DragonHDOmniLatestNeural
+```
+
+Native gpt-realtime voices (`marin`, `cedar`, …) are the most natural and lowest-latency and
+speak French accurately; Azure voices (like DragonHD) are the path used for a cloned voice
+(see [Custom voice](#custom-voice-status)). Override any call with `--voice`.
 
 Run a live conversation over your microphone (press Ctrl-C to end). Use headphones — with
 open laptop speakers the agent's own voice bleeds into the microphone:
@@ -133,23 +146,29 @@ The three context files are plain markdown/text and drive everything:
 
 Voice Live is billed per token (tiered by model: `gpt-realtime` = Pro, `gpt-realtime-mini`
 = Basic). The tool prints the real token usage the service returns plus a labelled euro
-estimate at the end of every call, so budgeting is based on data. **Measured** on the Pro
-tier, a ~33 s exchange cost about **€0.03** — roughly **€2–3 per hour** of active
-conversation, so a couple of hours of testing a month is a few euros. A cloned voice renders
-output on a pricier meter (~1.8× the audio-output part), so expect ~€3–4/hour there. The
-estimate uses public retail rates; the token counts the service returns are the source of
+estimate at the end of every call, so budgeting is based on data. The output-audio meter
+depends on the voice: a **native** voice bills on *LLM Audio Output*, a **standard Azure**
+voice on *Standard Speech Audio Output* (about half the rate), and a **cloned** voice on
+*Custom Speech Audio Output* (~1.8× the standard rate). **Measured** on the Pro tier with the
+native default, a short two-turn exchange (~11 s of agent speech) cost about **€0.026** —
+extrapolated, roughly **€3–4 per hour** of active conversation on the native voice (about
+**€2–3** with a standard Azure voice). So a couple of hours of testing a month is a few euros.
+The estimate uses public retail rates; the token counts the service returns are the source of
 truth.
 
 ## Custom voice status
 
-The agent currently speaks with a **high-definition, expressive standard voice** (Azure
-DragonHD) — no approval needed. The product's aim is to speak in the **salesperson's own
-cloned voice**. There are two routes, tracked and compared in the GitHub Issues: Azure
-**Personal Voice** (drops into this same pipeline as a config value, but access is gated by
-Microsoft approval) and a **self-serve third-party clone** (instant from a short sample, but
-it needs a small cascade). Whichever voice is used, the agent introduces itself **honestly**
-by default (it never claims to be a human), keeping it aligned with the providers' terms and
-the EU AI Act.
+By default the agent speaks with a **native gpt-realtime voice** (`marin`) — the most natural
+and lowest-latency option, and French-accurate (it scored 100/100 on Azure's French
+pronunciation assessment). Native voices **cannot be cloned**, so they are the best choice for
+the current play-test but not the end goal. The product's aim is to speak in the
+**salesperson's own cloned voice**, and cloning uses the **Azure** voice path instead (switch
+with `--voice`), which is why that path is kept working. Two cloning routes are tracked and
+compared in the GitHub Issues: Azure **Personal Voice** (drops into this same pipeline as a
+config value, billed on the custom-speech meter, but access is gated by Microsoft approval) and
+a **self-serve third-party clone** (instant from a short sample, but it needs a small cascade).
+Whichever voice is used, the agent introduces itself **honestly** by default (it never claims
+to be a human), keeping it aligned with the providers' terms and the EU AI Act.
 
 ## Testing
 

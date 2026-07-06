@@ -1,13 +1,15 @@
 # Prospect — Exemple
 
-**Entreprise :** Boulangerie Moderne SARL
-**Contact :** Madame Dupont, gérante
-**Ville :** Lyon
+**Entreprise :** Atelier Lumière (agence de communication et de design)
+**Contact :** Monsieur Bernard, cofondateur et gérant
+**Ville :** Nantes
 
 **Notes :**
-- 3 boutiques, environ 25 salariés.
-- Gèrent leurs commandes et leur caisse sur un vieux logiciel installé en local.
-- Se plaignent de pannes fréquentes et d'un manque de sauvegarde.
-- Ouverts aux nouvelles technologies mais peu de temps à consacrer.
+- Environ 18 salariés, en croissance (chiffre d'affaires en hausse, recrutements en cours).
+- Facturation gérée sur un tableur et un vieil outil de devis ; tout est ressaisi ensuite
+  par l'expert-comptable.
+- Se plaignent de perdre du temps en fin de mois et de manquer de visibilité sur la trésorerie.
+- N'ont pas encore anticipé la facturation électronique obligatoire de 2026.
+- Ouverts aux outils modernes, mais agenda chargé : il faut aller droit au but.
 
-**Meilleur moment pour appeler :** en dehors des heures de rush (14 h - 16 h).
+**Meilleur moment pour appeler :** en milieu d'après-midi (14 h - 16 h).

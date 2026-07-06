@@ -29,8 +29,27 @@ class CallResult:
     agent_pcm: bytes = b""
 
 
-def _voice_config(voice: str) -> dict:
-    return {"name": voice, "type": "azure-standard", "temperature": 0.8}
+# gpt-realtime's own (native) audio voices — the model generates these directly, which
+# is the most natural and lowest-latency option. Anything else is treated as an Azure
+# text-to-speech voice (e.g. "fr-FR-Vivienne:DragonHDOmniLatestNeural").
+_OPENAI_VOICES = {"alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse", "marin", "cedar"}
+
+
+def parse_voice(spec: str) -> dict:
+    """Map a voice spec string to a Voice Live voice object.
+
+    - A native gpt-realtime voice (e.g. "marin") -> the model's own expressive audio.
+    - Anything else -> an Azure text-to-speech voice.
+    - Explicit "openai:<name>" / "azure:<name>" prefixes force the backend.
+    """
+    spec = spec.strip()
+    if spec.startswith("openai:"):
+        return {"type": "openai", "name": spec.split(":", 1)[1]}
+    if spec.startswith("azure:"):
+        return {"type": "azure-standard", "name": spec.split(":", 1)[1], "temperature": 0.8}
+    if spec in _OPENAI_VOICES:
+        return {"type": "openai", "name": spec}
+    return {"type": "azure-standard", "name": spec, "temperature": 0.8}
 
 
 def _session_config(instructions: str, voice: str, *, live: bool) -> dict:
@@ -41,7 +60,7 @@ def _session_config(instructions: str, voice: str, *, live: bool) -> dict:
     # scripted file mode disables interruption for determinism.
     cfg: dict = {
         "instructions": instructions,
-        "voice": _voice_config(voice),
+        "voice": parse_voice(voice),
         "modalities": ["text", "audio"],
         "input_audio_format": "pcm16",
         "output_audio_format": "pcm16",
@@ -149,7 +168,7 @@ class _Collector:
                 self.first = True
             self.result.agent_pcm += ev.delta
             if self.speaker and not self.muted:
-                await self.speaker.play(ev.delta)
+                self.speaker.play(ev.delta)
         elif t == E.RESPONSE_AUDIO_TRANSCRIPT_DELTA:
             self.parts.append(ev.delta)
         elif t == E.CONVERSATION_ITEM_INPUT_AUDIO_TRANSCRIPTION_COMPLETED:
@@ -171,6 +190,27 @@ class _Collector:
         elif t == E.ERROR:
             raise RuntimeError(f"Voice Live error: {_as_dict(ev.error)}")
         return False
+
+
+async def run_preview_line(settings: Settings, model: str, voice: str, text: str) -> bytes:
+    """Render one fixed line with `voice` via the real pipeline; return its PCM audio.
+
+    Used by `prospector preview` to A/B voices by ear (native voices only exist through
+    Voice Live, not the standalone text-to-speech endpoint).
+    """
+    instructions = (
+        "Tu es un commercial français. Dis EXACTEMENT ceci, mot pour mot, "
+        f'sans rien ajouter : "{text}"'
+    )
+    result = CallResult()
+    async with _open(settings, model) as conn:
+        await conn.session.update(session=_session_config(instructions, voice, live=False))
+        await _await_session_updated(conn)
+        col = _Collector(result)
+        await conn.response.create()
+        while not await col.handle(await conn.recv()):
+            pass
+    return result.agent_pcm
 
 
 async def run_file_call(
@@ -202,9 +242,14 @@ async def run_file_call(
 
 
 async def run_mic_call(
-    settings: Settings, model: str, voice: str, instructions: str, max_seconds: int
+    settings: Settings, model: str, voice: str, instructions: str, max_seconds: int,
+    mic_factory=audio.MicStream,
 ) -> CallResult:
-    """Live conversation over the local mic and speakers, with barge-in."""
+    """Live conversation over the local mic and speakers, with barge-in.
+
+    `mic_factory` builds the input stream (default: the real microphone). Tests can
+    pass a scripted stream to drive the real service loop deterministically.
+    """
     audio.require_ffmpeg()
     result = CallResult()
 
@@ -214,7 +259,7 @@ async def run_mic_call(
         await conn.response.create()  # agent opens the call
 
         async def pump_mic() -> None:
-            async with audio.MicStream() as mic:
+            async with mic_factory() as mic:
                 async for chunk in mic.chunks():
                     await conn.input_audio_buffer.append(audio=base64.b64encode(chunk).decode("ascii"))
 

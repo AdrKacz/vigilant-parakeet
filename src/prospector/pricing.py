@@ -1,15 +1,14 @@
 """Cost estimation from real token usage reported by Voice Live.
 
 Rates are USD per 1,000 tokens, taken from the Azure Retail Prices API for the
-"Voice Live API" meters (https://prices.azure.com/api/retail/prices). For our
-config (native gpt-realtime input + a standard Azure voice for output):
+"Voice Live API" meters (https://prices.azure.com/api/retail/prices, productName
+"Azure Speech"). The model hears the prospect natively, so input audio always bills
+on "LLM Audio Input"; text bills on "LLM Text". The *output* audio meter depends on
+which voice renders the reply:
 
-  audio_in           -> "LLM Audio Input" meter   (model hears audio natively; no separate STT)
-  audio_out_standard -> "Standard Speech Audio Output" meter (a standard Azure voice renders the reply)
-  text_in / text_out -> "LLM Text" meters         (instructions + generated text)
-
-A cloned Personal Voice would instead bill output on the "Custom Speech Audio
-Output" meter (~1.8x the standard rate); add that when cloning lands.
+  openai (native marin/cedar) -> "LLM Audio Output" meter      (the model speaks; default)
+  azure-standard (e.g. DragonHD) -> "Standard Speech Audio Output" meter (Azure TTS renders it)
+  azure-custom / azure-personal (cloned) -> "Custom Speech Audio Output" meter (~1.8x standard)
 
 The token counts returned by the service are the source of truth; the euro figure
 here is a labelled estimate.
@@ -18,10 +17,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-# tier -> USD / 1K tokens (Pro = gpt-realtime family; Basic = the -mini family, "Std" meters)
+# tier -> USD / 1K tokens (Pro = gpt-realtime family; Basic = the -mini family, "Std" meters).
+# Output-audio rates are keyed by voice type so the estimate matches the meter actually billed.
 _RATES = {
-    "pro": {"audio_in": 0.032, "audio_out_standard": 0.031, "text_in": 0.004, "text_out": 0.016},
-    "basic": {"audio_in": 0.011, "audio_out_standard": 0.026, "text_in": 0.00066, "text_out": 0.00264},
+    "pro": {
+        "audio_in": 0.032, "text_in": 0.004, "text_out": 0.016,
+        "openai": 0.064, "azure-standard": 0.031, "azure-custom": 0.055, "azure-personal": 0.055,
+    },
+    "basic": {
+        "audio_in": 0.011, "text_in": 0.00066, "text_out": 0.00264,
+        "openai": 0.022, "azure-standard": 0.026, "azure-custom": 0.05, "azure-personal": 0.05,
+    },
 }
 
 _MODEL_TIER = {
@@ -52,12 +58,20 @@ class Cost:
     eur: float
 
 
-def estimate(model: str, audio_in: int, audio_out: int, text_in: int, text_out: int) -> Cost:
-    """Estimate cost from token counts (summed across the call's turns)."""
+def estimate(
+    model: str, audio_in: int, audio_out: int, text_in: int, text_out: int,
+    voice_type: str = "openai",
+) -> Cost:
+    """Estimate cost from token counts (summed across the call's turns).
+
+    `voice_type` selects the output-audio meter (see module docstring). It defaults
+    to "openai" because the default voice is a native gpt-realtime voice.
+    """
     rates = _RATES[tier_for(model)]
+    audio_out_rate = rates.get(voice_type, rates["openai"])
     usd = (
         audio_in * rates["audio_in"]
-        + audio_out * rates["audio_out_standard"]
+        + audio_out * audio_out_rate
         + text_in * rates["text_in"]
         + text_out * rates["text_out"]
     ) / 1000.0

@@ -51,6 +51,16 @@ async def write_pcm_as_wav(path: str, pcm: bytes) -> None:
         raise RuntimeError(f"ffmpeg encode failed: {err.decode(errors='ignore')}")
 
 
+async def play_pcm(pcm: bytes) -> None:
+    """Play PCM through ffplay and block until playback finishes (for A/B previews)."""
+    proc = await asyncio.create_subprocess_exec(
+        "ffplay", "-loglevel", "error", "-autoexit", "-nodisp",
+        "-f", "s16le", "-ar", str(SAMPLE_RATE), "-ch_layout", "mono", "-i", "pipe:0",
+        stdin=asyncio.subprocess.PIPE,
+    )
+    await proc.communicate(pcm)
+
+
 class MicStream:
     """Capture the default microphone as a stream of PCM chunks."""
 
@@ -82,10 +92,20 @@ class MicStream:
 
 
 class Speaker:
-    """Play PCM through ffplay. Restart the process to flush on barge-in."""
+    """Play PCM through ffplay from a background task.
+
+    `play()` only enqueues audio and returns immediately, so the caller's event
+    loop is never blocked waiting for ffplay to drain. A dedicated writer task
+    feeds ffplay at its own pace. This keeps barge-in responsive: the model can
+    burst a whole reply's audio without stalling the coroutine that must react to
+    the prospect starting to speak. `flush()` drops queued audio and kills ffplay,
+    stopping playback near-instantly.
+    """
 
     def __init__(self):
         self._proc: asyncio.subprocess.Process | None = None
+        self._queue: asyncio.Queue[bytes] = asyncio.Queue()
+        self._writer: asyncio.Task | None = None
 
     async def _start(self) -> None:
         self._proc = await asyncio.create_subprocess_exec(
@@ -93,31 +113,45 @@ class Speaker:
             "-f", "s16le", "-ar", str(SAMPLE_RATE), "-ch_layout", "mono", "-i", "pipe:0",
             stdin=asyncio.subprocess.PIPE,
         )
+        self._writer = asyncio.create_task(self._pump())
+
+    async def _pump(self) -> None:
+        assert self._proc and self._proc.stdin
+        while True:
+            pcm = await self._queue.get()
+            try:
+                self._proc.stdin.write(pcm)
+                await self._proc.stdin.drain()
+            except (BrokenPipeError, ConnectionResetError):
+                return  # player was flushed/exited; a fresh writer starts on restart
 
     async def __aenter__(self) -> "Speaker":
         await self._start()
         return self
 
-    async def play(self, pcm: bytes) -> None:
-        if not self._proc or self._proc.returncode is not None:
-            await self._start()
-        assert self._proc and self._proc.stdin
-        try:
-            self._proc.stdin.write(pcm)
-            await self._proc.stdin.drain()
-        except (BrokenPipeError, ConnectionResetError):
-            # Player exited (e.g. after a silent gap); restart and retry once.
-            await self._start()
-            assert self._proc and self._proc.stdin
-            self._proc.stdin.write(pcm)
-            await self._proc.stdin.drain()
+    def play(self, pcm: bytes) -> None:
+        """Enqueue audio for playback (non-blocking)."""
+        self._queue.put_nowait(pcm)
 
-    async def flush(self) -> None:
-        """Stop current playback immediately (used for barge-in)."""
+    async def _stop_proc(self) -> None:
+        if self._writer:
+            self._writer.cancel()
+            try:
+                await self._writer
+            except asyncio.CancelledError:
+                pass
+            self._writer = None
         if self._proc and self._proc.returncode is None:
             self._proc.kill()
             await self._proc.wait()
         self._proc = None
 
+    async def flush(self) -> None:
+        """Stop playback immediately and drop pending audio (used for barge-in)."""
+        while not self._queue.empty():
+            self._queue.get_nowait()
+        await self._stop_proc()
+        await self._start()  # ready for the next response
+
     async def __aexit__(self, *exc) -> None:
-        await self.flush()
+        await self._stop_proc()

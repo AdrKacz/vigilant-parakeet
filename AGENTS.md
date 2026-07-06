@@ -12,6 +12,10 @@ project does or how to run it (that lives in `README.md`).
   They are not a way to discover whether something works. Do not write them first.
 - Keep end-to-end tests runnable and un-mocked. They may need real credentials and may cost
   a little money; that is expected and is the point.
+- To test real-time behaviour (turn-taking, barge-in) without a human in the loop, **inject a
+  scripted input source in place of the microphone** and drive the real service. Substitute
+  only the input device — exactly like file mode, everything else stays un-mocked — so you can
+  measure things like interruption latency deterministically.
 
 ## Verify, don't assume
 
@@ -28,6 +32,10 @@ project does or how to run it (that lives in `README.md`).
   can have native speech-to-speech but not voice cloning), and `az account show` for the
   actual subscription. An external audit here got both the pricing *unit* and region
   availability wrong; these sources settled it.
+- The right **meter** depends on configuration, not just the tier. Reply audio, for example,
+  bills on a different meter for a native model voice, a standard Azure voice, or a cloned
+  voice — roughly a 2x spread. Estimate against the meter the current config actually bills,
+  or the euro figure drifts silently when a default changes.
 - When results are surprising or unclear, stop and dig in until there is no grey area.
 
 ## Judging subjective quality (e.g. voice naturalness)
@@ -52,6 +60,17 @@ project does or how to run it (that lives in `README.md`).
   self-hosting or fine-tuning models locally — the laptop is for development only, and the
   real engineering problem is the conversation harness (turn-taking, barge-in, saying the
   right thing), not reproducing frontier speech models.
+
+## Latency is usually a concurrency bug, not the language
+
+- Before blaming the implementation language for latency, **measure the harness's own
+  overhead**. Here it added ~10 ms to a whole reply — negligible next to network and model
+  time — so Python stayed.
+- A "slow, robotic" feel came instead from a **blocking call inside the event loop**: awaiting
+  audio playback to drain sat on the same coroutine that had to notice the prospect
+  interrupting, so barge-in lagged by over a second. The fix was to move the blocking work to
+  its own task (a queue plus a background writer), not to change languages. Keep anything that
+  can block off the path that must stay responsive.
 
 ## Own the outcome
 
